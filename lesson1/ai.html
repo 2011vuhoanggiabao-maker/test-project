@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gemini AI Chatbot Widget</title>
+    <!-- Font Awesome cho biểu tượng chat, cài đặt, phím gửi -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <!-- Font Google Inter cho giao diện hiện đại -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+    />
+
+    <style>
+      /* ----------------------------------------------------
+       1. CẤU HÌNH THƯỜNG VÀ RESET STYLES
+    ---------------------------------------------------- */
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family:
+          "Inter",
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+
+      /* Đổi màu theme chính (Indigo/Violet hiện đại) */
+      :root {
+        --primary-color: #4f46e5;
+        --primary-hover: #4338ca;
+        --bg-chat: #f9fafb;
+        --text-dark: #1f2937;
+        --text-muted: #6b7280;
+        --user-msg-bg: #4f46e5;
+        --bot-msg-bg: #ffffff;
+        --border-color: #e5e7eb;
+      }
+
+      /* ----------------------------------------------------
+       2. NÚT CHAT BONG BÓNG (FLOATING CHAT BUTTON)
+    ---------------------------------------------------- */
+      .chatbot-toggle-btn {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        background-color: var(--primary-color);
+        color: #ffffff;
+        border: none;
+        cursor: pointer;
+        box-shadow:
+          0 10px 25px -5px rgba(79, 70, 229, 0.4),
+          0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        transition:
+          transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+          background-color 0.2s;
+        z-index: 9999;
+      }
+
+      .chatbot-toggle-btn:hover {
+        transform: scale(1.08);
+        background-color: var(--primary-hover);
+      }
+
+      .chatbot-toggle-btn i {
+        transition: transform 0.3s ease;
+      }
+
+      /* Xoay icon khi mở chat */
+      .chatbot-toggle-btn.active i {
+        transform: rotate(90deg);
+      }
+
+      /* ----------------------------------------------------
+       3. KHUNG CỬA SỔ CHATBOT (CHATBOT WINDOW)
+    ---------------------------------------------------- */
+      .chatbot-window {
+        position: fixed;
+        bottom: 96px;
+        right: 24px;
+        width: 380px;
+        max-width: calc(100vw - 48px);
+        height: 580px;
+        max-height: calc(100vh - 120px);
+        background-color: #ffffff;
+        border-radius: 20px;
+        box-shadow:
+          0 20px 25px -5px rgba(0, 0, 0, 0.1),
+          0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        border: 1px solid var(--border-color);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        z-index: 9998;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(20px) scale(0.95);
+        transition:
+          opacity 0.3s ease,
+          transform 0.3s ease,
+          pointer-events 0.3s;
+      }
+
+      .chatbot-window.active {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0) scale(1);
+      }
+
+      /* ----------------------------------------------------
+       4. THANH TIÊU ĐỀ (HEADER)
+    ---------------------------------------------------- */
+      .chat-header {
+        background-color: var(--primary-color);
+        color: #ffffff;
+        padding: 16px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .chat-header-info {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .chat-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background-color: rgba(255, 255, 255, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+      }
+
+      .chat-title h3 {
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+
+      .chat-title p {
+        font-size: 12px;
+        opacity: 0.85;
+        margin-top: 2px;
+      }
+
+      .chat-header-actions button {
+        background: none;
+        border: none;
+        color: #ffffff;
+        font-size: 16px;
+        cursor: pointer;
+        padding: 6px;
+        border-radius: 6px;
+        transition: background-color 0.2s;
+      }
+
+      .chat-header-actions button:hover {
+        background-color: rgba(255, 255, 255, 0.2);
+      }
+
+      /* ----------------------------------------------------
+       5. BẢNG CÀI ĐẶT API KEY (SETTINGS PANEL)
+    ---------------------------------------------------- */
+      .api-key-panel {
+        background-color: #f3f4f6;
+        border-bottom: 1px solid var(--border-color);
+        padding: 12px 16px;
+        display: none;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .api-key-panel.show {
+        display: flex;
+      }
+
+      .api-key-panel label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-dark);
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .api-key-panel label a {
+        color: var(--primary-color);
+        text-decoration: none;
+      }
+
+      .api-key-panel label a:hover {
+        text-decoration: underline;
+      }
+
+      .api-key-input-wrapper {
+        display: flex;
+        gap: 8px;
+      }
+
+      .api-key-input-wrapper input {
+        flex: 1;
+        padding: 8px 12px;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        font-size: 13px;
+        outline: none;
+      }
+
+      .api-key-input-wrapper input:focus {
+        border-color: var(--primary-color);
+      }
+
+      .api-key-input-wrapper button {
+        background-color: var(--primary-color);
+        color: white;
+        border: none;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      .api-key-input-wrapper button:hover {
+        background-color: var(--primary-hover);
+      }
+
+      /* ----------------------------------------------------
+       6. KHU VỰC HIỂN THỊ TIN NHẮN (MESSAGES CONTAINER)
+    ---------------------------------------------------- */
+      .chat-messages {
+        flex: 1;
+        padding: 16px;
+        background-color: var(--bg-chat);
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        scroll-behavior: smooth;
+      }
+
+      .message {
+        max-width: 80%;
+        padding: 12px 16px;
+        border-radius: 16px;
+        font-size: 14px;
+        line-height: 1.5;
+        word-wrap: break-word;
+        animation: fadeIn 0.2s ease-in-out;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .message.user {
+        align-self: flex-end;
+        background-color: var(--user-msg-bg);
+        color: #ffffff;
+        border-bottom-right-radius: 4px;
+      }
+
+      .message.bot {
+        align-self: flex-start;
+        background-color: var(--bot-msg-bg);
+        color: var(--text-dark);
+        border: 1px solid var(--border-color);
+        border-bottom-left-radius: 4px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+      }
+
+      .message.system {
+        align-self: center;
+        background-color: #fee2e2;
+        color: #991b1b;
+        font-size: 12px;
+        max-width: 90%;
+        text-align: center;
+        border-radius: 8px;
+        padding: 8px 12px;
+      }
+
+      /* ----------------------------------------------------
+       7. TYPING INDICATOR (HIỆU ỨNG ĐANG GÕ BÀN PHÍM)
+    ---------------------------------------------------- */
+      .typing-indicator {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 12px 16px;
+        background-color: var(--bot-msg-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        border-bottom-left-radius: 4px;
+        width: fit-content;
+        align-self: flex-start;
+      }
+
+      .typing-indicator span {
+        width: 7px;
+        height: 7px;
+        background-color: var(--text-muted);
+        border-radius: 50%;
+        animation: blink 1.4s infinite body ease-in-out both;
+      }
+
+      .typing-indicator span:nth-child(1) {
+        animation-delay: 0s;
+      }
+      .typing-indicator span:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+      .typing-indicator span:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+
+      @keyframes blink {
+        0%,
+        80%,
+        100% {
+          transform: scale(0.6);
+          opacity: 0.4;
+        }
+        40% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+
+      /* ----------------------------------------------------
+       8. KHU VỰC NHẬP TIN NHẮN (FOOTER INPUT AREA)
+    ---------------------------------------------------- */
+      .chat-footer {
+        padding: 12px 16px;
+        background-color: #ffffff;
+        border-top: 1px solid var(--border-color);
+      }
+
+      .chat-input-form {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background-color: #f3f4f6;
+        border: 1px solid var(--border-color);
+        border-radius: 24px;
+        padding: 4px 6px 4px 16px;
+        transition: border-color 0.2s;
+      }
+
+      .chat-input-form:focus-within {
+        border-color: var(--primary-color);
+        background-color: #ffffff;
+      }
+
+      .chat-input-form input {
+        flex: 1;
+        border: none;
+        background: transparent;
+        padding: 8px 0;
+        font-size: 14px;
+        outline: none;
+        color: var(--text-dark);
+      }
+
+      .chat-input-form button {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background-color: var(--primary-color);
+        color: white;
+        border: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        transition:
+          background-color 0.2s,
+          transform 0.1s;
+      }
+
+      .chat-input-form button:hover {
+        background-color: var(--primary-hover);
+      }
+
+      .chat-input-form button:disabled {
+        background-color: #d1d5db;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Nút bong bóng kích hoạt Widget -->
+    <button
+      id="chatbot-toggle"
+      class="chatbot-toggle-btn"
+      aria-label="Open Chat"
+    >
+      <i class="fa-solid fa-comment-dots"></i>
+    </button>
+
+    <!-- Cửa sổ Chatbot -->
+    <div id="chatbot-window" class="chatbot-window">
+      <!-- Header -->
+      <div class="chat-header">
+        <div class="chat-header-info">
+          <div class="chat-avatar">
+            <i class="fa-solid fa-robot"></i>
+          </div>
+          <div class="chat-title">
+            <h3>Trợ lý AI Gemini</h3>
+            <p>Trực tuyến</p>
+          </div>
+        </div>
+        <div class="chat-header-actions">
+          <button id="toggle-settings-btn" title="Cài đặt API Key">
+            <i class="fa-solid fa-key"></i>
+          </button>
+          <button id="close-chat-btn" title="Đóng cửa sổ">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bảng cấu hình API Key -->
+      <div id="api-key-panel" class="api-key-panel">
+        <label>
+          Google Gemini API Key:
+          <a
+            href="https://aistudio.google.com/app/apikey"
+            target="_blank"
+            rel="noopener"
+            >Lấy Key tại đây</a
+          >
+        </label>
+        <div class="api-key-input-wrapper">
+          <input
+            type="password"
+            id="api-key-input"
+            placeholder="Dán Gemini API Key của bạn..."
+          />
+          <button id="save-api-key-btn">Lưu</button>
+        </div>
+      </div>
+
+      <!-- Khung tin nhắn -->
+      <div id="chat-messages" class="chat-messages">
+        <div class="message bot">
+          Xin chào! Tôi là trợ lý AI. Tôi có thể giúp gì cho bạn hôm nay?
+        </div>
+      </div>
+
+      <!-- Khung nhập liệu -->
+      <div class="chat-footer">
+        <form id="chat-form" class="chat-input-form">
+          <input
+            type="text"
+            id="user-input"
+            placeholder="Nhập tin nhắn..."
+            autocomplete="off"
+          />
+          <button type="submit" id="send-btn" title="Gửi tin nhắn">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- JavaScript xử lý toàn bộ Logic Widget -->
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        // 1. Khai báo phần tử DOM
+        const toggleBtn = document.getElementById("chatbot-toggle");
+        const chatWindow = document.getElementById("chatbot-window");
+        const closeBtn = document.getElementById("close-chat-btn");
+        const toggleSettingsBtn = document.getElementById(
+          "toggle-settings-btn",
+        );
+        const apiKeyPanel = document.getElementById("api-key-panel");
+        const apiKeyInput = document.getElementById("api-key-input");
+        const saveApiKeyBtn = document.getElementById("save-api-key-btn");
+        const chatMessages = document.getElementById("chat-messages");
+        const chatForm = document.getElementById("chat-form");
+        const userInput = document.getElementById("user-input");
+        const sendBtn = document.getElementById("send-btn");
+
+        // 2. Biến trạng thái & Đọc API Key từ localStorage
+        let apiKey = localStorage.getItem("gemini_api_key") || "";
+        const chatHistory = []; // Lưu lịch sử hội thoại hỗ trợ multi-turn chat
+
+        if (apiKey) {
+          apiKeyInput.value = apiKey;
+        } else {
+          // Nếu chưa có API Key, tự động mở khung cài đặt Key
+          apiKeyPanel.classList.add("show");
+        }
+
+        // 3. Đóng / Mở Widget
+        function toggleChatWindow() {
+          const isActive = chatWindow.classList.toggle("active");
+          toggleBtn.classList.toggle("active");
+
+          // Thay đổi Icon của nút đóng mở
+          if (isActive) {
+            toggleBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+            userInput.focus();
+          } else {
+            toggleBtn.innerHTML = '<i class="fa-solid fa-comment-dots"></i>';
+          }
+        }
+
+        toggleBtn.addEventListener("click", toggleChatWindow);
+        closeBtn.addEventListener("click", toggleChatWindow);
+
+        // Mở/Ẩn bảng cài đặt API Key
+        toggleSettingsBtn.addEventListener("click", () => {
+          apiKeyPanel.classList.toggle("show");
+        });
+
+        // Lưu API Key vào localStorage
+        saveApiKeyBtn.addEventListener("click", () => {
+          const val = apiKeyInput.value.trim();
+          if (val) {
+            apiKey = val;
+            localStorage.setItem("gemini_api_key", apiKey);
+            apiKeyPanel.classList.remove("show");
+            appendSystemMessage("Đã lưu API Key thành công!");
+          } else {
+            localStorage.removeItem("gemini_api_key");
+            apiKey = "";
+            appendSystemMessage("Đã xóa API Key.");
+          }
+        });
+
+        // 4. Các hàm tiện ích giao diện
+        function appendMessage(text, sender) {
+          const msgDiv = document.createElement("div");
+          msgDiv.classList.add("message", sender);
+          msgDiv.textContent = text;
+          chatMessages.appendChild(msgDiv);
+          scrollToBottom();
+          return msgDiv;
+        }
+
+        function appendSystemMessage(text) {
+          const msgDiv = document.createElement("div");
+          msgDiv.classList.add("message", "system");
+          msgDiv.textContent = text;
+          chatMessages.appendChild(msgDiv);
+          scrollToBottom();
+        }
+
+        function showTypingIndicator() {
+          const indicator = document.createElement("div");
+          indicator.classList.add("typing-indicator");
+          indicator.id = "typing-indicator";
+          indicator.innerHTML = "<span></span><span></span><span></span>";
+          chatMessages.appendChild(indicator);
+          scrollToBottom();
+        }
+
+        function removeTypingIndicator() {
+          const indicator = document.getElementById("typing-indicator");
+          if (indicator) indicator.remove();
+        }
+
+        function scrollToBottom() {
+          chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // 5. Gọi Gemini API với Cơ chế Exponential Backoff
+        async function callGeminiAPIWithRetry(payload, maxRetries = 3) {
+          // Endpoint chính thức sử dụng model gemini-3-flash-preview
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+          let delay = 1000;
+          for (let i = 0; i < maxRetries; i++) {
+            try {
+              const response = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+              });
+
+              if (response.ok) {
+                return await response.json();
+              }
+
+              // Nếu gặp lỗi 429 (Rate limit) hoặc 5xx, thực hiện retry
+              if (response.status === 429 || response.status >= 500) {
+                await new Promise((res) => setTimeout(res, delay));
+                delay *= 2; // Tăng thời gian chờ nhân đôi (exponential backoff)
+                continue;
+              }
+
+              const errorData = await response.json();
+              throw new Error(
+                errorData.error?.message || `Lỗi API (Mã: ${response.status})`,
+              );
+            } catch (err) {
+              if (i === maxRetries - 1) throw err;
+              await new Promise((res) => setTimeout(res, delay));
+              delay *= 2;
+            }
+          }
+        }
+
+        // 6. Xử lý Gửi tin nhắn
+        chatForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+
+          const messageText = userInput.value.trim();
+          if (!messageText) return;
+
+          // Kiểm tra xem đã có API Key chưa
+          if (!apiKey) {
+            appendSystemMessage(
+              "Vui lòng nhập và lưu Gemini API Key trước khi trò chuyện!",
+            );
+            apiKeyPanel.classList.add("show");
+            return;
+          }
+
+          // Đưa tin nhắn của người dùng lên giao diện
+          appendMessage(messageText, "user");
+          userInput.value = "";
+          sendBtn.disabled = true;
+
+          // Thêm tin nhắn của User vào lịch sử gửi API
+          chatHistory.push({
+            role: "user",
+            parts: [{ text: messageText }],
+          });
+
+          showTypingIndicator();
+
+          // Xây dựng payload theo chuẩn REST API của Gemini
+          const payload = {
+            contents: chatHistory,
+            systemInstruction: {
+              parts: [
+                {
+                  text: "Bạn là một trợ lý AI thông minh, thân thiện trên website. Hãy trả lời ngắn gọn, lịch sự và hữu ích bằng tiếng Việt.",
+                },
+              ],
+            },
+          };
+
+          try {
+            const data = await callGeminiAPIWithRetry(payload);
+            removeTypingIndicator();
+
+            const botResponseText =
+              data.candidates?.[0]?.content?.parts?.[0]?.text;
+
+            if (botResponseText) {
+              // Thêm phản hồi của Bot lên giao diện
+              appendMessage(botResponseText, "bot");
+
+              // Thêm phản hồi của Bot vào lịch sử hội thoại
+              chatHistory.push({
+                role: "model",
+                parts: [{ text: botResponseText }],
+              });
+            } else {
+              appendSystemMessage(
+                "Không thể lấy phản hồi từ Gemini API. Vui lòng thử lại.",
+              );
+            }
+          } catch (error) {
+            removeTypingIndicator();
+            console.error("Gemini API Error:", error);
+            appendSystemMessage(`Lỗi: ${error.message}`);
+          } finally {
+            sendBtn.disabled = false;
+            userInput.focus();
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

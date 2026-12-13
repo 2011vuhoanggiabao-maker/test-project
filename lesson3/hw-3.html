@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BTVN BUOI 3 | MINDX</title>
+  </head>
+  <body>
+    <script>
+      let n;
+      do {
+        n = Number(prompt("Hãy nhập vào đây một số tự nhiên bất kỳ: "));
+      } while (isNaN(n) || n <= 0 || n % 1 !== 0);
+      let tongChan = 0;
+      let tongLe = 0;
+
+      for (let i = 1; i <= n; i++) {
+        if (i % 2 === 0) {
+          tongChan += i;
+        } else {
+          tongLe += i;
+        }
+      }
+
+      console.log("Số nguyên dương n:", n);
+      console.log("Tổng các số chẵn từ 1 đến " + n + " là:", tongChan);
+      console.log("Tổng các số lẻ từ 1 đến " + n + " là:", tongLe);
+    </script>
+  </body>
+</html>
